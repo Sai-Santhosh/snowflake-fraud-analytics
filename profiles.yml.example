@@ -1,0 +1,59 @@
+# =============================================================================
+# dbt Profile Configuration Template
+# =============================================================================
+# Author: Sai Santhosh V C
+# License: MIT 2026
+#
+# Instructions:
+# 1. Copy this file to ~/.dbt/profiles.yml
+# 2. Replace placeholder values with your Snowflake credentials
+# 3. Set environment variables for sensitive data (recommended)
+# =============================================================================
+
+fraud_detection_pipeline:
+  target: dev  # Default target
+  
+  outputs:
+    # -------------------------------------------------------------------------
+    # Development Environment
+    # -------------------------------------------------------------------------
+    dev:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'SYSADMIN') }}"
+      database: DEV_FRAUD_DETECTION
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'COMPUTE_WH') }}"
+      schema: PUBLIC
+      threads: 4
+      client_session_keep_alive: False
+      query_tag: 'dbt-dev'
+      
+    # -------------------------------------------------------------------------
+    # Production Environment
+    # -------------------------------------------------------------------------
+    prod:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE', 'SYSADMIN') }}"
+      database: PROD_FRAUD_DETECTION
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'COMPUTE_WH') }}"
+      schema: PUBLIC
+      threads: 4
+      client_session_keep_alive: False
+      query_tag: 'dbt-prod'
+
+# =============================================================================
+# Environment Variables Required
+# =============================================================================
+# Set these in your environment or .env file:
+#
+# export SNOWFLAKE_ACCOUNT="your_account.region"
+# export SNOWFLAKE_USER="your_username"
+# export SNOWFLAKE_PASSWORD="your_password"
+# export SNOWFLAKE_ROLE="SYSADMIN"
+# export SNOWFLAKE_WAREHOUSE="COMPUTE_WH"
+# =============================================================================

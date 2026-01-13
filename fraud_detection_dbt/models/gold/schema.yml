@@ -1,0 +1,263 @@
+# =============================================================================
+# Gold Layer Schema Definition
+# =============================================================================
+# Author: Sai Santhosh V C
+# License: MIT 2026
+# =============================================================================
+
+version: 2
+
+models:
+  # ===========================================================================
+  # Fraud Detection Dashboard Metrics
+  # ===========================================================================
+  - name: go_fraud_detection_metrics
+    description: >
+      Aggregated KPIs and metrics for fraud detection dashboard.
+      Provides executive-level summary statistics for reporting.
+    
+    meta:
+      owner: "analytics"
+      tier: "gold"
+      refresh: "daily"
+    
+    columns:
+      - name: total_transactions
+        description: "Total number of transactions"
+        tests:
+          - not_null
+      
+      - name: total_fraud_transactions
+        description: "Total confirmed fraud transactions"
+        tests:
+          - not_null
+      
+      - name: fraud_rate_percentage
+        description: "Fraud rate as percentage"
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 100
+      
+      - name: total_fraudulent_amount
+        description: "Total amount lost to fraud"
+        tests:
+          - not_null
+      
+      - name: avg_anomaly_score
+        description: "Average anomaly score across all transactions"
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 1
+      
+      - name: _generated_at
+        description: "Timestamp when metrics were generated"
+        tests:
+          - not_null
+
+  # ===========================================================================
+  # User Behavior Analytics
+  # ===========================================================================
+  - name: go_user_behavior_analytics
+    description: >
+      Comprehensive user behavior metrics and risk scoring.
+      Used for user risk profiling and fraud investigation.
+    
+    meta:
+      owner: "analytics"
+      tier: "gold"
+    
+    columns:
+      - name: user_id
+        description: "Unique user identifier"
+        tests:
+          - unique
+          - not_null
+      
+      - name: total_transactions
+        description: "Total transactions by user"
+        tests:
+          - not_null
+      
+      - name: fraud_rate
+        description: "User's fraud rate percentage"
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 100
+      
+      - name: behavioral_risk_score
+        description: "Composite behavioral risk score"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 100
+      
+      - name: risk_category
+        description: "Risk category based on score"
+        tests:
+          - accepted_values:
+              values: ['Minimal Risk', 'Low Risk', 'Medium Risk', 'High Risk', 'Critical Risk']
+      
+      - name: _updated_at
+        description: "Last update timestamp"
+        tests:
+          - not_null
+
+  # ===========================================================================
+  # Merchant Risk Scores
+  # ===========================================================================
+  - name: go_merchant_risk_scores
+    description: >
+      Risk assessment metrics for merchants.
+      Used for partnership evaluation and fraud monitoring.
+    
+    meta:
+      owner: "analytics"
+      tier: "gold"
+    
+    columns:
+      - name: merchant_id
+        description: "Unique merchant identifier"
+        tests:
+          - unique
+          - not_null
+      
+      - name: total_transactions
+        description: "Total transactions for merchant"
+        tests:
+          - not_null
+      
+      - name: fraud_rate
+        description: "Merchant fraud rate"
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 100
+      
+      - name: merchant_risk_score
+        description: "Composite merchant risk score"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 100
+      
+      - name: risk_tier
+        description: "Risk tier category"
+        tests:
+          - accepted_values:
+              values: ['Minimal', 'Low', 'Medium', 'High', 'Critical']
+      
+      - name: _updated_at
+        description: "Last update timestamp"
+        tests:
+          - not_null
+
+  # ===========================================================================
+  # Real-Time Fraud Alerts
+  # ===========================================================================
+  - name: go_realtime_fraud_alerts
+    description: >
+      Real-time fraud detection alerts for high-risk transactions.
+      Powers the alert dashboard and investigation queue.
+    
+    meta:
+      owner: "fraud-ops"
+      tier: "gold"
+      sla: "real-time"
+    
+    columns:
+      - name: alert_id
+        description: "Unique alert identifier (same as transaction_id)"
+        tests:
+          - unique
+          - not_null
+      
+      - name: transaction_id
+        description: "Associated transaction ID"
+        tests:
+          - not_null
+      
+      - name: alert_priority
+        description: "Alert priority level"
+        tests:
+          - not_null
+          - accepted_values:
+              values: 
+                - 'P0 - Confirmed Fraud'
+                - 'P1 - Critical Alert'
+                - 'P2 - High Alert'
+                - 'P3 - Medium Alert'
+                - 'P4 - Low Alert'
+      
+      - name: recommended_action
+        description: "Recommended response action"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Block & Investigate', 'Immediate Review', 'Priority Review', 'Standard Review']
+      
+      - name: anomaly_score
+        description: "Transaction anomaly score"
+        tests:
+          - not_null
+      
+      - name: alert_generated_at
+        description: "Alert generation timestamp"
+        tests:
+          - not_null
+
+  # ===========================================================================
+  # ML Feature Store
+  # ===========================================================================
+  - name: go_ml_feature_store
+    description: >
+      Pre-computed features for ML fraud prediction models.
+      Contains transaction, user, and merchant features.
+    
+    meta:
+      owner: "data-science"
+      tier: "gold"
+    
+    columns:
+      - name: transaction_id
+        description: "Unique transaction identifier"
+        tests:
+          - unique
+          - not_null
+      
+      - name: transaction_amount
+        description: "Transaction amount"
+        tests:
+          - not_null
+      
+      - name: anomaly_score
+        description: "Current anomaly score"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 1
+      
+      - name: combined_risk_score
+        description: "Weighted combined risk score"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 1
+      
+      - name: is_fraud
+        description: "Target variable - fraud indicator"
+        tests:
+          - not_null
+          - accepted_values:
+              values: [0, 1]
+      
+      - name: _feature_generated_at
+        description: "Feature generation timestamp"
+        tests:
+          - not_null

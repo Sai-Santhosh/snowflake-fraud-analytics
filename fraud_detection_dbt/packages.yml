@@ -1,0 +1,23 @@
+# =============================================================================
+# dbt Package Dependencies
+# =============================================================================
+# Author: Sai Santhosh V C
+# License: MIT 2026
+# =============================================================================
+
+packages:
+  # dbt_utils - Essential utility macros for dbt projects
+  - package: dbt-labs/dbt_utils
+    version: 1.1.1
+
+  # dbt_expectations - Great Expectations-inspired tests for dbt
+  - package: calogica/dbt_expectations
+    version: 0.10.1
+
+  # dbt_date - Date/time utilities
+  - package: calogica/dbt_date
+    version: 0.10.0
+
+  # Audit helper - Compare table changes
+  - package: dbt-labs/audit_helper
+    version: 0.9.0

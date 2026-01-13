@@ -1,0 +1,161 @@
+# =============================================================================
+# Bronze Layer Schema Definition
+# =============================================================================
+# Author: Sai Santhosh V C
+# License: MIT 2026
+# =============================================================================
+
+version: 2
+
+models:
+  - name: br_fraud_detection_raw_data
+    description: >
+      Bronze layer model containing raw fraud detection data ingested from
+      the staging table. This model applies minimal transformations including
+      type casting, column renaming to snake_case, and deduplication.
+    
+    meta:
+      owner: "data-engineering"
+      tier: "bronze"
+      sla: "daily"
+    
+    columns:
+      - name: transaction_id
+        description: "Unique identifier for each transaction"
+        tests:
+          - unique
+          - not_null
+      
+      - name: user_id
+        description: "Identifier for the user making the transaction"
+        tests:
+          - not_null
+      
+      - name: transaction_date
+        description: "Timestamp of the transaction"
+        tests:
+          - not_null
+      
+      - name: transaction_amount
+        description: "Monetary value of the transaction in USD"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 100000
+      
+      - name: transaction_type
+        description: "Type of transaction (Purchase, Refund, Transfer)"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Purchase', 'Refund', 'Transfer']
+      
+      - name: merchant_id
+        description: "Identifier for the merchant"
+        tests:
+          - not_null
+      
+      - name: currency
+        description: "Transaction currency code"
+        tests:
+          - not_null
+      
+      - name: transaction_status
+        description: "Current status of the transaction"
+        tests:
+          - accepted_values:
+              values: ['Completed', 'Under Review', 'Pending', 'Failed']
+      
+      - name: device_type
+        description: "Type of device used for transaction"
+        tests:
+          - accepted_values:
+              values: ['Mobile', 'Desktop', 'Tablet']
+      
+      - name: ip_address
+        description: "IP address from which transaction originated"
+      
+      - name: device_id
+        description: "Unique identifier for user's device"
+      
+      - name: payment_method
+        description: "Payment method used for the transaction"
+        tests:
+          - accepted_values:
+              values: ['Credit Card', 'PayPal', 'Bank Transfer', 'Debit Card']
+      
+      - name: location_coordinates
+        description: "Geographic coordinates of transaction location"
+      
+      - name: suspicious_flag
+        description: "Flag indicating if transaction was flagged as suspicious"
+        tests:
+          - accepted_values:
+              values: [0, 1]
+      
+      - name: is_fraud
+        description: "Indicator if transaction was confirmed fraud"
+        tests:
+          - not_null
+          - accepted_values:
+              values: [0, 1]
+      
+      - name: review_status
+        description: "Status of fraud review process"
+      
+      - name: anomaly_score
+        description: "Anomaly detection score (0.0 to 1.0)"
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 1
+      
+      - name: transaction_time
+        description: "Time of transaction (HH:MM:SS format)"
+      
+      - name: user_age
+        description: "Age of the user"
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 18
+              max_value: 120
+      
+      - name: user_gender
+        description: "Gender of the user"
+      
+      - name: account_creation_date
+        description: "Date user account was created"
+      
+      - name: user_location
+        description: "User's location/city"
+      
+      - name: account_status
+        description: "Current status of user account"
+        tests:
+          - accepted_values:
+              values: ['Active', 'Suspended', 'Closed']
+      
+      - name: user_profile_completeness
+        description: "Percentage of user profile completion"
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 100
+      
+      - name: previous_fraud_attempts
+        description: "Number of previous fraud attempts by user"
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 100
+      
+      - name: _loaded_at
+        description: "Timestamp when record was loaded into bronze layer"
+        tests:
+          - not_null
+      
+      - name: _batch_id
+        description: "Batch identifier for data lineage tracking"
+        tests:
+          - not_null

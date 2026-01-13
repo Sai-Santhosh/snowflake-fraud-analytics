@@ -1,0 +1,259 @@
+# =============================================================================
+# Fraud Detection Pipeline - CI/CD Workflow
+# =============================================================================
+# Author: Sai Santhosh V C
+# License: MIT 2026
+#
+# This workflow automates testing and deployment for the dbt project.
+# - Runs tests on pull requests to master
+# - Deploys to production on merge to master
+# =============================================================================
+
+name: dbt CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - master
+      - main
+      - dev
+    paths:
+      - 'fraud_detection_dbt/**'
+      - 'dbt_project.yml'
+      - '.github/workflows/dbt_ci_cd.yml'
+  
+  pull_request:
+    branches:
+      - master
+      - main
+    paths:
+      - 'fraud_detection_dbt/**'
+      - 'dbt_project.yml'
+
+env:
+  DBT_PROFILES_DIR: ${{ github.workspace }}
+  PYTHON_VERSION: '3.10'
+
+# =============================================================================
+# Jobs
+# =============================================================================
+jobs:
+  # ---------------------------------------------------------------------------
+  # Lint and Validate
+  # ---------------------------------------------------------------------------
+  lint:
+    name: Lint & Validate
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install dbt-core dbt-snowflake sqlfluff sqlfluff-templater-dbt
+      
+      - name: Validate dbt Project
+        run: |
+          dbt debug --profiles-dir . --project-dir .
+        continue-on-error: true
+      
+      - name: Lint SQL Files
+        run: |
+          sqlfluff lint fraud_detection_dbt/models --dialect snowflake || true
+
+  # ---------------------------------------------------------------------------
+  # Test Job - Development Environment
+  # ---------------------------------------------------------------------------
+  test:
+    name: Test (Development)
+    runs-on: ubuntu-latest
+    needs: lint
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/dev'
+    
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      
+      - name: Install dbt Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install dbt-core dbt-snowflake
+      
+      - name: Set Snowflake Credentials
+        env:
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+          SNOWFLAKE_PASSWORD: ${{ secrets.SNOWFLAKE_PASSWORD }}
+          SNOWFLAKE_ROLE: ${{ secrets.SNOWFLAKE_ROLE }}
+          SNOWFLAKE_WAREHOUSE: ${{ secrets.SNOWFLAKE_WAREHOUSE }}
+        run: |
+          echo "Snowflake credentials configured"
+      
+      - name: Create dbt profiles.yml
+        run: |
+          mkdir -p ~/.dbt
+          cat << EOF > ~/.dbt/profiles.yml
+          fraud_detection_pipeline:
+            target: dev
+            outputs:
+              dev:
+                type: snowflake
+                account: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+                user: ${{ secrets.SNOWFLAKE_USER }}
+                password: ${{ secrets.SNOWFLAKE_PASSWORD }}
+                role: ${{ secrets.SNOWFLAKE_ROLE }}
+                database: DEV_FRAUD_DETECTION
+                warehouse: ${{ secrets.SNOWFLAKE_WAREHOUSE }}
+                schema: PUBLIC
+                threads: 4
+                client_session_keep_alive: False
+              prod:
+                type: snowflake
+                account: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+                user: ${{ secrets.SNOWFLAKE_USER }}
+                password: ${{ secrets.SNOWFLAKE_PASSWORD }}
+                role: ${{ secrets.SNOWFLAKE_ROLE }}
+                database: PROD_FRAUD_DETECTION
+                warehouse: ${{ secrets.SNOWFLAKE_WAREHOUSE }}
+                schema: PUBLIC
+                threads: 4
+                client_session_keep_alive: False
+          EOF
+      
+      - name: Install dbt Packages
+        run: dbt deps
+      
+      - name: Run dbt Debug
+        run: dbt debug
+      
+      - name: Compile dbt Models
+        run: dbt compile --target dev
+      
+      - name: Run dbt Tests
+        run: dbt test --target dev
+      
+      - name: Generate dbt Docs
+        run: dbt docs generate --target dev
+      
+      - name: Upload Test Results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dbt-test-results-dev
+          path: |
+            target/run_results.json
+            target/manifest.json
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # Deploy Job - Production Environment
+  # ---------------------------------------------------------------------------
+  deploy:
+    name: Deploy (Production)
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'
+    environment: production
+    
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      
+      - name: Install dbt Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install dbt-core dbt-snowflake
+      
+      - name: Create dbt profiles.yml
+        run: |
+          mkdir -p ~/.dbt
+          cat << EOF > ~/.dbt/profiles.yml
+          fraud_detection_pipeline:
+            target: prod
+            outputs:
+              dev:
+                type: snowflake
+                account: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+                user: ${{ secrets.SNOWFLAKE_USER }}
+                password: ${{ secrets.SNOWFLAKE_PASSWORD }}
+                role: ${{ secrets.SNOWFLAKE_ROLE }}
+                database: DEV_FRAUD_DETECTION
+                warehouse: ${{ secrets.SNOWFLAKE_WAREHOUSE }}
+                schema: PUBLIC
+                threads: 4
+              prod:
+                type: snowflake
+                account: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+                user: ${{ secrets.SNOWFLAKE_USER }}
+                password: ${{ secrets.SNOWFLAKE_PASSWORD }}
+                role: ${{ secrets.SNOWFLAKE_ROLE }}
+                database: PROD_FRAUD_DETECTION
+                warehouse: ${{ secrets.SNOWFLAKE_WAREHOUSE }}
+                schema: PUBLIC
+                threads: 4
+          EOF
+      
+      - name: Install dbt Packages
+        run: dbt deps
+      
+      - name: Run dbt Models (Production)
+        run: dbt run --target prod
+      
+      - name: Run dbt Tests (Production)
+        run: dbt test --target prod
+      
+      - name: Generate Production Docs
+        run: dbt docs generate --target prod
+      
+      - name: Upload Production Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-production-artifacts
+          path: |
+            target/run_results.json
+            target/manifest.json
+            target/catalog.json
+          retention-days: 30
+
+  # ---------------------------------------------------------------------------
+  # Documentation Deployment
+  # ---------------------------------------------------------------------------
+  docs:
+    name: Deploy Documentation
+    runs-on: ubuntu-latest
+    needs: deploy
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'
+    
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      
+      - name: Download Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: dbt-production-artifacts
+          path: target/
+      
+      - name: Deploy to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./target
+          destination_dir: dbt-docs

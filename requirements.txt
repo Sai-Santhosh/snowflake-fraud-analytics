@@ -1,0 +1,37 @@
+# =============================================================================
+# Fraud Detection Data Pipeline - Python Dependencies
+# =============================================================================
+# Author: Sai Santhosh V C
+# License: MIT 2026
+# =============================================================================
+
+# Core dbt
+dbt-core==1.8.8
+dbt-snowflake==1.8.4
+
+# Data Generation & Processing
+pandas>=2.0.0
+numpy>=1.24.0
+faker>=18.0.0
+
+# AWS Integration
+boto3>=1.28.0
+botocore>=1.31.0
+
+# Code Quality
+sqlfluff>=3.0.0
+sqlfluff-templater-dbt>=3.0.0
+
+# Testing
+pytest>=7.4.0
+pytest-cov>=4.1.0
+
+# Utilities
+python-dotenv>=1.0.0
+pyyaml>=6.0.0
+click>=8.1.0
+
+# Development Tools (optional)
+black>=23.0.0
+isort>=5.12.0
+pre-commit>=3.4.0

@@ -1,0 +1,142 @@
+# =============================================================================
+# Source Definitions
+# =============================================================================
+# Defines external data sources that feed into the dbt pipeline
+# Author: Sai Santhosh V C
+# License: MIT 2026
+# =============================================================================
+
+version: 2
+
+sources:
+  - name: fraud_detection
+    description: "Raw fraud detection data from S3 staging tables"
+    database: "{{ target.database }}"
+    schema: PUBLIC
+    
+    # Source freshness configuration
+    freshness:
+      warn_after:
+        count: 24
+        period: hour
+      error_after:
+        count: 48
+        period: hour
+    loaded_at_field: TransactionDate
+    
+    tables:
+      - name: transactions_staging
+        description: >
+          Raw transactions data ingested from AWS S3.
+          Contains transaction details, user information, and fraud indicators.
+          Data is partitioned by year in S3 and loaded into this staging table.
+        
+        columns:
+          - name: TransactionID
+            description: "Unique identifier for each transaction"
+            tests:
+              - unique
+              - not_null
+              
+          - name: UserID
+            description: "Identifier for the user making the transaction"
+            tests:
+              - not_null
+              
+          - name: TransactionDate
+            description: "Date of the transaction (YYYY-MM-DD format)"
+            tests:
+              - not_null
+              
+          - name: TransactionAmount
+            description: "Monetary value of the transaction in USD"
+            tests:
+              - not_null
+              
+          - name: TransactionType
+            description: "Type of transaction (Purchase, Refund, Transfer)"
+            tests:
+              - accepted_values:
+                  values: ['Purchase', 'Refund', 'Transfer']
+                  
+          - name: MerchantID
+            description: "Identifier for the merchant"
+            tests:
+              - not_null
+              
+          - name: Currency
+            description: "Transaction currency code"
+            tests:
+              - not_null
+              
+          - name: TransactionStatus
+            description: "Current status of the transaction"
+            tests:
+              - accepted_values:
+                  values: ['Completed', 'Under Review', 'Pending', 'Failed']
+                  
+          - name: DeviceType
+            description: "Type of device used for transaction"
+            tests:
+              - accepted_values:
+                  values: ['Mobile', 'Desktop', 'Tablet']
+                  
+          - name: IP_Address
+            description: "IP address from which transaction originated"
+            
+          - name: PaymentMethod
+            description: "Payment method used"
+            tests:
+              - accepted_values:
+                  values: ['Credit Card', 'PayPal', 'Bank Transfer', 'Debit Card']
+                  
+          - name: LocationCoordinates
+            description: "Geographic coordinates of transaction location"
+            
+          - name: SuspiciousFlag
+            description: "Flag indicating if transaction was flagged as suspicious (0 or 1)"
+            tests:
+              - accepted_values:
+                  values: [0, 1]
+                  
+          - name: IsFraud
+            description: "Indicator if transaction was confirmed fraud (0 or 1)"
+            tests:
+              - accepted_values:
+                  values: [0, 1]
+                  
+          - name: ReviewStatus
+            description: "Status of fraud review process"
+            
+          - name: AnomalyScore
+            description: "Anomaly detection score (0.0 to 1.0)"
+            
+          - name: TransactionTime
+            description: "Time of transaction (HH:MM:SS format)"
+            
+          - name: Age
+            description: "Age of the user"
+            
+          - name: Gender
+            description: "Gender of the user"
+            
+          - name: AccountCreationDate
+            description: "Date user account was created"
+            
+          - name: Location
+            description: "User's location/city"
+            
+          - name: AccountStatus
+            description: "Current status of user account"
+            tests:
+              - accepted_values:
+                  values: ['Active', 'Suspended', 'Closed']
+                  
+          - name: DeviceID
+            description: "Unique identifier for user's device"
+            
+          - name: UserProfileCompleteness
+            description: "Percentage of user profile completion (0-100)"
+            
+          - name: PreviousFraudAttempts
+            description: "Number of previous fraud attempts by user"

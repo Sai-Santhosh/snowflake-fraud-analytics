@@ -1,0 +1,276 @@
+# =============================================================================
+# Silver Layer Schema Definition
+# =============================================================================
+# Author: Sai Santhosh V C
+# License: MIT 2026
+# =============================================================================
+
+version: 2
+
+models:
+  # ===========================================================================
+  # Users Dimension
+  # ===========================================================================
+  - name: si_users_dimension
+    description: >
+      Dimension table containing user profile information and demographics.
+      Implements SCD Type 1 strategy to maintain current user state.
+    
+    meta:
+      owner: "data-engineering"
+      tier: "silver"
+      contains_pii: true
+    
+    columns:
+      - name: user_id
+        description: "Unique identifier for the user"
+        tests:
+          - unique
+          - not_null
+      
+      - name: age
+        description: "User's age in years"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 18
+              max_value: 120
+      
+      - name: gender
+        description: "User's gender"
+        tests:
+          - not_null
+      
+      - name: account_creation_date
+        description: "Date the user account was created"
+        tests:
+          - not_null
+      
+      - name: account_status
+        description: "Current status of the user account"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Active', 'Suspended', 'Closed']
+      
+      - name: profile_completeness
+        description: "Percentage of profile completion (0-100)"
+        tests:
+          - not_null
+      
+      - name: previous_fraud_attempts
+        description: "Count of previous fraud attempts"
+        tests:
+          - not_null
+      
+      - name: location
+        description: "User's location/city"
+      
+      - name: age_group
+        description: "Categorized age group"
+        tests:
+          - accepted_values:
+              values: ['Young Adult', 'Adult', 'Middle Aged', 'Senior', 'Elderly']
+      
+      - name: fraud_history_category
+        description: "Risk category based on fraud history"
+        tests:
+          - accepted_values:
+              values: ['Clean', 'Low Risk', 'Medium Risk', 'High Risk']
+      
+      - name: _updated_at
+        description: "Timestamp of last update"
+        tests:
+          - not_null
+
+  # ===========================================================================
+  # Devices Dimension
+  # ===========================================================================
+  - name: si_devices_dimension
+    description: >
+      Dimension table containing device information used in transactions.
+      Tracks device characteristics and usage patterns.
+    
+    meta:
+      owner: "data-engineering"
+      tier: "silver"
+    
+    columns:
+      - name: device_id
+        description: "Unique identifier for the device"
+        tests:
+          - unique
+          - not_null
+      
+      - name: device_type
+        description: "Type of device (Mobile, Desktop, Tablet)"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Mobile', 'Desktop', 'Tablet']
+      
+      - name: first_ip_address
+        description: "First recorded IP address for device"
+        tests:
+          - not_null
+      
+      - name: last_ip_address
+        description: "Most recent IP address for device"
+        tests:
+          - not_null
+      
+      - name: first_seen_date
+        description: "Date device was first seen"
+        tests:
+          - not_null
+      
+      - name: last_seen_date
+        description: "Date device was last seen"
+        tests:
+          - not_null
+      
+      - name: transaction_count
+        description: "Total transactions from this device"
+        tests:
+          - not_null
+      
+      - name: ip_changed
+        description: "Flag indicating if IP address changed"
+        tests:
+          - not_null
+      
+      - name: device_age_days
+        description: "Days between first and last seen"
+      
+      - name: _updated_at
+        description: "Timestamp of last update"
+        tests:
+          - not_null
+
+  # ===========================================================================
+  # Transactions Fact
+  # ===========================================================================
+  - name: si_transactions_fact
+    description: >
+      Central fact table containing all transaction records with enriched
+      attributes and derived fields for analytical queries.
+    
+    meta:
+      owner: "data-engineering"
+      tier: "silver"
+      grain: "one row per transaction"
+    
+    columns:
+      - name: transaction_id
+        description: "Unique identifier for the transaction"
+        tests:
+          - unique
+          - not_null
+      
+      - name: user_id
+        description: "Foreign key to users dimension"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('si_users_dimension')
+              field: user_id
+      
+      - name: device_id
+        description: "Foreign key to devices dimension"
+        tests:
+          - relationships:
+              to: ref('si_devices_dimension')
+              field: device_id
+      
+      - name: merchant_id
+        description: "Identifier for the merchant"
+        tests:
+          - not_null
+      
+      - name: transaction_date
+        description: "Timestamp of the transaction"
+        tests:
+          - not_null
+      
+      - name: transaction_amount
+        description: "Transaction amount in USD"
+        tests:
+          - not_null
+      
+      - name: transaction_type
+        description: "Type of transaction"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Purchase', 'Refund', 'Transfer']
+      
+      - name: currency
+        description: "Transaction currency"
+        tests:
+          - not_null
+      
+      - name: transaction_status
+        description: "Current transaction status"
+        tests:
+          - accepted_values:
+              values: ['Completed', 'Under Review', 'Pending', 'Failed']
+      
+      - name: payment_method
+        description: "Payment method used"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Credit Card', 'PayPal', 'Bank Transfer', 'Debit Card']
+      
+      - name: suspicious_flag
+        description: "Flag indicating suspicious activity"
+        tests:
+          - accepted_values:
+              values: [0, 1]
+      
+      - name: is_fraud
+        description: "Confirmed fraud indicator"
+        tests:
+          - not_null
+          - accepted_values:
+              values: [0, 1]
+      
+      - name: anomaly_score
+        description: "Anomaly detection score (0-1)"
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 1
+      
+      - name: risk_level
+        description: "Calculated risk level"
+        tests:
+          - accepted_values:
+              values: ['Low Risk', 'Moderate Risk', 'High Risk']
+      
+      - name: time_of_day
+        description: "Time of day category"
+        tests:
+          - accepted_values:
+              values: ['Late Night', 'Morning', 'Afternoon', 'Evening', 'Night']
+      
+      - name: amount_category
+        description: "Transaction amount category"
+        tests:
+          - accepted_values:
+              values: ['Small', 'Medium', 'Large', 'Very Large']
+      
+      - name: is_weekend
+        description: "Weekend transaction flag"
+        tests:
+          - not_null
+      
+      - name: _loaded_at
+        description: "Record load timestamp"
+        tests:
+          - not_null
+      
+      - name: _batch_id
+        description: "Batch identifier"
+        tests:
+          - not_null

@@ -1,0 +1,141 @@
+# =============================================================================
+# Fraud Detection Data Pipeline - dbt Project Configuration
+# =============================================================================
+# Author: Sai Santhosh V C
+# License: MIT 2026
+# Description: Production-grade dbt project for fraud detection analytics
+# =============================================================================
+
+name: 'fraud_detection_pipeline'
+version: '1.0.0'
+config-version: 2
+
+# Profile configuration - references profiles.yml
+profile: 'fraud_detection_pipeline'
+
+# =============================================================================
+# Directory Paths
+# =============================================================================
+model-paths: ['fraud_detection_dbt/models']
+analysis-paths: ['fraud_detection_dbt/analyses']
+test-paths: ['fraud_detection_dbt/tests']
+seed-paths: ['fraud_detection_dbt/seeds']
+macro-paths: ['fraud_detection_dbt/macros']
+snapshot-paths: ['fraud_detection_dbt/snapshots']
+target-path: 'target'
+log-path: 'logs'
+
+# =============================================================================
+# Clean Targets
+# =============================================================================
+clean-targets:
+  - 'target'
+  - 'dbt_packages'
+  - 'logs'
+
+# =============================================================================
+# Model Configurations - Medallion Architecture
+# =============================================================================
+models:
+  fraud_detection_pipeline:
+    # -------------------------------------------------------------------------
+    # Bronze Layer: Raw Data Ingestion
+    # -------------------------------------------------------------------------
+    # Contains minimally processed data from source systems
+    # Preserves original data with basic type casting and deduplication
+    bronze:
+      +materialized: table
+      +schema: bronze
+      +tags: ['bronze', 'raw']
+      br_fraud_detection_raw_data:
+        +materialized: incremental
+        +unique_key: 'TransactionID'
+        +on_schema_change: 'append_new_columns'
+
+    # -------------------------------------------------------------------------
+    # Silver Layer: Cleaned & Transformed Data
+    # -------------------------------------------------------------------------
+    # Contains cleaned, conformed, and enriched data
+    # Implements dimension and fact tables following star schema
+    silver:
+      +materialized: view
+      +schema: silver
+      +tags: ['silver', 'cleaned']
+      si_transactions_fact:
+        +materialized: incremental
+        +unique_key: 'TransactionID'
+      si_users_dimension:
+        +materialized: incremental
+        +unique_key: 'UserID'
+      si_devices_dimension:
+        +materialized: incremental
+        +unique_key: 'DeviceID'
+
+    # -------------------------------------------------------------------------
+    # Gold Layer: Business-Ready Analytics
+    # -------------------------------------------------------------------------
+    # Contains aggregated metrics and KPIs for dashboards
+    # Optimized for analytical queries and reporting
+    gold:
+      +materialized: view
+      +schema: gold
+      +tags: ['gold', 'analytics']
+      go_fraud_detection_metrics:
+        +materialized: table
+      go_user_behavior_analytics:
+        +materialized: incremental
+        +unique_key: 'UserID'
+      go_merchant_risk_scores:
+        +materialized: incremental
+        +unique_key: 'MerchantID'
+      go_realtime_fraud_alerts:
+        +materialized: incremental
+        +unique_key: 'TransactionID'
+      go_ml_feature_store:
+        +materialized: incremental
+        +unique_key: 'TransactionID'
+
+# =============================================================================
+# Variables
+# =============================================================================
+vars:
+  # Date range for filtering (can be overridden at runtime)
+  start_date: '2022-01-01'
+  end_date: '2024-12-31'
+  
+  # Threshold configurations
+  high_risk_threshold: 0.8
+  moderate_risk_threshold: 0.5
+  
+  # Feature flags
+  enable_incremental: true
+
+# =============================================================================
+# Seed Configurations
+# =============================================================================
+seeds:
+  fraud_detection_pipeline:
+    +schema: seeds
+    +quote_columns: true
+
+# =============================================================================
+# Snapshot Configurations  
+# =============================================================================
+snapshots:
+  fraud_detection_pipeline:
+    +strategy: timestamp
+    +updated_at: updated_at
+    +target_schema: snapshots
+
+# =============================================================================
+# Test Configurations
+# =============================================================================
+tests:
+  +severity: error
+  +store_failures: true
+
+# =============================================================================
+# Documentation
+# =============================================================================
+docs:
+  node_color: '#3498db'
